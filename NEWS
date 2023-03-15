@@ -1,23 +1,16 @@
-=========================
-0.16.1 - October 18, 2022
-=========================
+=======================
+0.17.1 - March 11, 2023
+=======================
 
-- core: Fix build failure in some systems.
-- drm: Fix missing symbol which made the platform unusable.
-- wl: Fix build in systems where the drm_fourcc.h header is not installed
-  in the default search paths.
-- wl: Allow building against libweston-12-protocols.
-- meson: Do not check for platform plug-in dependencies if no platform
-  plug-ins are enabled.
-
-===========================
-0.16.0 - September 27, 2022
-===========================
-
-- core: Fix generated cogcore.pc file to include required libraries.
-- core: Fix the build when libmanette is not being used.
-- launcher: New --gamepad command line option to choose the gamepad
-  implementation to use.
+- Support building against the new WPE WebKit 2.0 API.
+- Allow chossing the gamepad backend at runtime.
+- meson: Build in C11 mode by default.
+- drm, wl: Improved plug-in documentation.
+- headless: Allow configuring the maximum refresh rate.
+- gtk4: Follow device scale factor changes.
+- wl: Add support for libweston-12-protocols.
+- wl: Fix usage of raw codes for keyboard input.
+- wl: Fix issues due to attachment of buffers with mismatched sizes.
 
 ==========================
 0.15.1 - September 2, 2022
@@ -58,7 +51,7 @@
 
 - core: Fix platform plug-ins not being found due to COG_MODULEDIR being
   incorrectly defined as a relative path at build configuration time.
-- gtk4: Fix handling of mouse events when teh device scale factor changes.
+- gtk4: Fix handling of mouse events when the device scale factor changes.
 - gtk4: Improve compatibility with more graphics drivers by marking shaders
   as compatible with all GLSL versions.
 
