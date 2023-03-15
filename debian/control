@@ -10,7 +10,7 @@ Build-Depends: debhelper-compat (= 13),
                libmanette-0.2-dev [linux-any],
                libwayland-dev,
                libwpebackend-fdo-1.0-dev (>= 1.10.0),
-               libwpewebkit-1.1-dev,
+               libwpewebkit-2.0-dev,
                meson,
                wayland-protocols
 Standards-Version: 4.6.1.0
