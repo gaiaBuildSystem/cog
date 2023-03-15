@@ -1,3 +1,9 @@
+cog (0.17.1-1) UNRELEASED; urgency=medium
+
+  * New upstream development release.
+
+ -- Alberto Garcia <berto@igalia.com>  Wed, 15 Mar 2023 14:57:52 +0100
+
 cog (0.16.1-1) unstable; urgency=medium
 
   * New upstream release.
