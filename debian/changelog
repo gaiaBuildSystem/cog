@@ -5,6 +5,7 @@ cog (0.17.1-1) UNRELEASED; urgency=medium
     - Update copyright years.
   * debian/control:
     - Use libwpewebkit-2.0-dev instead of 1.1.
+    - Update Standards-Version to 4.6.2.
 
  -- Alberto Garcia <berto@igalia.com>  Wed, 15 Mar 2023 14:57:52 +0100
 

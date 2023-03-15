@@ -13,7 +13,7 @@ Build-Depends: debhelper-compat (= 13),
                libwpewebkit-2.0-dev,
                meson,
                wayland-protocols
-Standards-Version: 4.6.1.0
+Standards-Version: 4.6.2
 Rules-Requires-Root: no
 Homepage: https://github.com/Igalia/cog
 Vcs-Browser: https://salsa.debian.org/berto/cog
