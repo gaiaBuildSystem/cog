@@ -3,18 +3,24 @@ set -eu -o pipefail
 
 # Info on available toolchains: https://wk-contrib.igalia.com/
 INSTALL_DIR=${1:-${HOME}/toolchain}
-BASEURL=https://wk-contrib.igalia.com/yocto/meta-perf-browser/browsers/stable/sdk
-FILE=wandboard-mesa/browsers-glibc-x86_64-core-image-weston-browsers-cortexa9t2hf-neon-wandboard-mesa-toolchain-1.0.sh
+BASEURL=https://people.igalia.com/psaavedra/toolchains
+FILE=browsers-glibc-x86_64-core-image-weston-browsers-cortexa9t2hf-neon-wandboard-mesa-toolchain-1.0.sh
+SUMS="$(pwd)/.github/toolchain.sha256"
 
-declare -r INSTALL_DIR BASEURL FILE
+declare -r INSTALL_DIR BASEURL FILE SUMS
+declare -a curl_opts=( --http1.1 --retry 3 -L -C - )
+declare -i tries=0
 rm -f ~/toolchain.sh
 
-declare -a curl_opts=( --http1.1 --retry 3 -L -C - )
-if [[ -r ${INSTALL_DIR}/.installed ]] ; then
-    curl_opts+=( --time-cond "${INSTALL_DIR}/.installed" )
-fi
-
-declare -i tries=0
+function check_installer {
+    local -i rc=1
+    pushd ~ > /dev/null
+    if sha256sum -c "${SUMS}" ; then
+        rc=0
+    fi
+    popd > /dev/null
+    return $rc
+}
 
 function fetch_installer {
     if [[ $(( tries++ )) -ge 10 ]] ; then
@@ -24,7 +30,12 @@ function fetch_installer {
 
     local exit_code=0
     if curl "${curl_opts[@]}" -o ~/toolchain.sh "${BASEURL}/${FILE}" ; then
-        return 0
+        if check_installer ; then
+            return 0
+        fi
+
+        echo "Checksum mismatch, restarting download from scratch..." 1>&2
+        rm -f ~/toolchain.sh
     else
         exit_code=$?
 
@@ -34,30 +45,31 @@ function fetch_installer {
         else
             echo "Download error (${exit_code}), retrying download..." 1>&2
         fi
-        local seconds=$(( RANDOM % 10 + 5 ))
-        printf 'Waiting... %i' "${seconds}"
-        while [[ $(( seconds-- )) -gt 0 ]] ; do
-            sleep 1
-            printf ' %i' "${seconds}"
-        done
-        echo '.'
-        fetch_installer
     fi
+
+    local seconds=$(( RANDOM % 10 + 5 ))
+    printf 'Waiting... %i' "${seconds}"
+    while [[ $(( seconds-- )) -gt 0 ]] ; do
+        sleep 1
+        printf ' %i' "${seconds}"
+    done
+    echo '.'
+    fetch_installer
 }
 
-fetch_installer
-
-if [[ -r ~/toolchain.sh ]] ; then
-    echo 'Installing toolchain...'
-
-    rm -rf "${INSTALL_DIR}"
-    chmod +x ~/toolchain.sh
-    ~/toolchain.sh -d "${INSTALL_DIR}" -y
-    sudo chown -R "${USER}" "${INSTALL_DIR}"
-    chmod -R u+r "${INSTALL_DIR}"
-
-    date -r ~/toolchain.sh -u -Iseconds > "${INSTALL_DIR}/.installed"
-    touch -r ~/toolchain.sh "${INSTALL_DIR}/.installed"
-else
+if [[ -r ${INSTALL_DIR}/.installed ]] && \
+    cmp -s "${INSTALL_DIR}/.installed" "${SUMS}"
+then
     echo 'Cached toolchain already up to date'
+    exit 0
 fi
+
+fetch_installer
+echo 'Installing toolchain...'
+
+rm -rf "${INSTALL_DIR}"
+chmod +x ~/toolchain.sh
+~/toolchain.sh -d "${INSTALL_DIR}" -y
+sudo chown -R "${USER}" "${INSTALL_DIR}"
+chmod -R u+r "${INSTALL_DIR}"
+cp -v "${SUMS}" "${INSTALL_DIR}/.installed"

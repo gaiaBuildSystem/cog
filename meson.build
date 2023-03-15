@@ -3,10 +3,10 @@ project('cog', 'c',
     default_options: [
         'buildtype=debugoptimized',
         'b_ndebug=if-release',
-        'c_std=c99',
+        'c_std=c11',
     ],
     license: 'MIT',
-    version: '0.16.1',
+    version: '0.17.1',
 )
 
 # Before making a release, the LT_VERSION string should be modified.
@@ -16,7 +16,7 @@ project('cog', 'c',
 # - If binary compatibility has been broken (eg removed or changed interfaces)
 #   change to [C+1, 0, 0]
 # - If the interface is the same as the previous version, use [C, R+1, A].
-cogcore_soversion = [10, 3, 1]
+cogcore_soversion = [11, 1, 2]
 
 # Mangle [C, R, A] into an actual usable *soversion*.
 cogcore_soversion_major = cogcore_soversion[0] - cogcore_soversion[2]  # Current-Age
@@ -79,46 +79,53 @@ with_x11_platform = platform_plugins.contains('x11')
 
 with_programs = get_option('programs')
 
-# Prefer using API 2.0 level if available.
-wpewebkit_soup3_dep_info = [
-    ['wpe-webkit-2.0', '>=2.39.0'],
-    ['wpe-webkit-1.1', '>=2.33.1'],
-]
-
-with_soup2 = get_option('soup2').enabled()
-if get_option('soup2').auto()
-    with_soup2 = true
-    foreach dep_info : wpewebkit_soup3_dep_info
-        dep_found = dependency(dep_info[0], version: dep_info[1], required: false).found()
-        if dep_found
-            with_soup2 = false
-            break
-        endif
-    endforeach
-endif
-
 cog_launcher_appid = get_option('cog_appid')
 cog_launcher_home_uri = get_option('cog_home_uri')
 cog_launcher_system_bus = with_programs and get_option('cog_dbus_control') == 'system'
 
 add_project_arguments('-DCOG_INSIDE_COG__=1', language: 'c')
 
-if with_soup2
-    add_project_arguments('-DCOG_USE_SOUP2=1', language: 'c')
-    libsoup_dep = dependency('libsoup-2.4')
-    gio_dep = dependency('gio-2.0', version: '>=2.44')
-    wpewebkit_dep = dependency('wpe-webkit-1.0', version: '>=2.28.0')
-else
-    add_project_arguments('-DCOG_USE_SOUP2=0', language: 'c')
-    libsoup_dep = dependency('libsoup-3.0', version: '>=2.99.7')
-    gio_dep = dependency('gio-2.0', version: '>=2.67.4')
-    foreach dep_info : wpewebkit_soup3_dep_info
-        wpewebkit_dep = dependency(dep_info[0], version: dep_info[1], required: false)
+wpe_target_api_version_required = {
+    '2.0': '>=2.39.91',
+    '1.1': '>=2.33.1',
+    '1.0': '>=2.28.0',
+}
+
+wpe_target_api = get_option('wpe_api')
+if wpe_target_api == 'auto'
+    foreach try_api : ['2.0', '1.1', '1.0']
+        wpewebkit_dep = dependency('wpe-webkit-' + try_api,
+            version: wpe_target_api_version_required[try_api],
+            required: false)
         if wpewebkit_dep.found()
+            wpe_target_api = try_api
             break
         endif
     endforeach
-    assert(wpewebkit_dep.found())
+else
+    wpewebkit_dep = dependency('wpe-webkit-' + wpe_target_api,
+        version: wpe_target_api_version_required[wpe_target_api])
+endif
+if wpe_target_api == 'auto' or not wpewebkit_dep.found()
+    error('WPE WebKit not found')
+endif
+
+if wpe_target_api == '1.0'
+    add_project_arguments('-DCOG_USE_SOUP2=1', language: 'c')
+    gio_dep = dependency('gio-2.0', version: '>=2.44')
+    libsoup_dep = dependency('libsoup-2.4')
+    soup_target_api = '2.4'
+else
+    add_project_arguments('-DCOG_USE_SOUP2=0', language: 'c')
+    gio_dep = dependency('gio-2.0', version: '>=2.67.4')
+    libsoup_dep = dependency('libsoup-3.0', version: '>=2.99.7')
+    soup_target_api = '3.0'
+endif
+
+if wpe_target_api == '2.0'
+    add_project_arguments('-DCOG_USE_WPE2=1', language: 'c')
+else
+    add_project_arguments('-DCOG_USE_WPE2=0', language: 'c')
 endif
 
 if cog_launcher_system_bus
