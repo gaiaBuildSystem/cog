@@ -105,7 +105,6 @@ enum {
 
 struct _CogLauncher {
     GApplication parent;
-    CogPlatform *platform;
     CogShell    *shell;
     gboolean     allow_all_requests;
     gboolean     automated;
@@ -212,8 +211,8 @@ cog_launcher_open(GApplication *application, GFile **files, int n_files, const c
     webkit_web_view_load_uri(cog_shell_get_web_view(COG_LAUNCHER(application)->shell), uri);
 }
 
-static gboolean
-platform_setup(CogLauncher *self)
+static CogPlatform *
+platform_setup_once(CogLauncher *self)
 {
     /*
      * Here we resolve the CogPlatform we are going to use. A Cog platform
@@ -222,25 +221,39 @@ platform_setup(CogLauncher *self)
      * a given platform.
      */
 
-    g_debug("%s: Platform name: %s", __func__, s_options.platform_name);
+    /* The documentation of g_getenv() says that the returned string may be overwritten by the next
+     * call to g_getenv(), g_setenv() or g_unsetenv(), so avoid passing it directly as parameter to
+     * other functions that may call any of the *env() functions and then try to use the parameter. */
+    g_autofree const char *platform_name = g_strdup(s_options.platform_name ?: g_getenv("COG_PLATFORM_NAME"));
+    g_clear_pointer(&s_options.platform_name, g_free);
+    g_debug("%s: Platform name: %s", __func__, platform_name);
 
-    g_autoptr(GError)      error = NULL;
-    g_autoptr(CogPlatform) platform = cog_platform_new(s_options.platform_name, &error);
+    g_autoptr(GError) error = NULL;
+    CogPlatform      *platform = cog_platform_new(platform_name, &error);
     if (!platform) {
         g_warning("Cannot create platform: %s", error->message);
-        return FALSE;
+        return NULL;
     }
-    g_clear_pointer(&s_options.platform_name, g_free);
 
-    if (!cog_platform_setup(platform, self->shell, s_options.platform_params ?: "", &error)) {
+    g_autofree const char *platform_params = g_strdup(s_options.platform_params ?: g_getenv("COG_PLATFORM_PARAMS"));
+    g_clear_pointer(&s_options.platform_params, g_free);
+    g_debug("%s: Platform params: %s", __func__, platform_params);
+
+    if (!cog_platform_setup(platform, self->shell, platform_params ?: "", &error)) {
         g_warning("Platform setup failed: %s", error->message);
-        return FALSE;
+        return NULL;
     }
 
-    self->platform = g_steal_pointer(&platform);
+    g_debug("%s: Selected %s @ %p", __func__, G_OBJECT_TYPE_NAME(platform), platform);
+    return platform;
+}
 
-    g_debug("%s: Selected %s @ %p", __func__, G_OBJECT_TYPE_NAME(self->platform), self->platform);
-    return TRUE;
+static CogPlatform *
+platform_setup(CogLauncher *self)
+{
+    static GOnce s_once = G_ONCE_INIT;
+    g_once(&s_once, (GThreadFunc) platform_setup_once, self);
+    return s_once.retval;
 }
 
 static void *
@@ -264,9 +277,10 @@ cog_launcher_create_view(CogLauncher *self, CogShell *shell)
     WebKitWebViewBackend *view_backend = NULL;
 
     // Try to load the platform plug-in specified in the command line.
-    if (platform_setup(self)) {
+    CogPlatform *platform = platform_setup(self);
+    if (platform) {
         g_autoptr(GError) error = NULL;
-        view_backend = cog_platform_get_view_backend(self->platform, NULL, &error);
+        view_backend = cog_platform_get_view_backend(platform, NULL, &error);
         if (!view_backend) {
             g_assert(error);
             g_warning("Failed to get platform's view backend: %s", error->message);
@@ -300,9 +314,11 @@ cog_launcher_create_view(CogLauncher *self, CogShell *shell)
 
     g_signal_connect(web_view, "create", G_CALLBACK(on_web_view_create), NULL);
 
-    cog_platform_init_web_view(self->platform, web_view);
-    g_autoptr(WebKitInputMethodContext) im_context = cog_platform_create_im_context(self->platform);
-    webkit_web_view_set_input_method_context(web_view, im_context);
+    if (platform) {
+        cog_platform_init_web_view(platform, web_view);
+        g_autoptr(WebKitInputMethodContext) im_context = cog_platform_create_im_context(platform);
+        webkit_web_view_set_input_method_context(web_view, im_context);
+    }
 
     if (s_options.background_color != NULL) {
         WebKitColor color;
@@ -313,6 +329,7 @@ cog_launcher_create_view(CogLauncher *self, CogShell *shell)
         else
             g_error("'%s' doesn't represent a valid #RRGGBBAA or CSS color format.", s_options.background_color);
     }
+    g_clear_pointer(&s_options.background_color, g_free);
 
     switch (s_options.on_failure.action_id) {
     case WEBPROCESS_FAIL_ERROR_PAGE:
@@ -380,6 +397,7 @@ cog_launcher_startup(GApplication *application)
                                                         s_options.web_extensions_dir);
     webkit_web_context_set_sandbox_enabled(cog_shell_get_web_context(self->shell), s_options.enable_sandbox);
 #endif
+    g_clear_pointer(&s_options.web_extensions_dir, g_free);
 
     g_object_set(self->shell, "device-scale-factor", s_options.device_scale_factor, NULL);
 
@@ -437,8 +455,6 @@ cog_launcher_dispose(GObject *object)
         g_clear_object(&launcher->shell);
     }
 
-    g_clear_object(&launcher->platform);
-
     g_clear_handle_id(&launcher->sigint_source, g_source_remove);
     g_clear_handle_id(&launcher->sigterm_source, g_source_remove);
 
@@ -454,6 +470,8 @@ cog_launcher_dispose(GObject *object)
     g_clear_pointer(&launcher->web_mem_settings, webkit_memory_pressure_settings_free);
     g_clear_pointer(&launcher->net_mem_settings, webkit_memory_pressure_settings_free);
 #endif /* COG_HAVE_MEM_PRESSURE */
+
+    g_object_unref(cog_platform_get_default());
 
     G_OBJECT_CLASS(cog_launcher_parent_class)->dispose(object);
 }
@@ -1256,8 +1274,7 @@ cog_launcher_handle_local_options(GApplication *application, GVariantDict *optio
         g_printerr("%s: URI '%s' is invalid UTF-8: %s\n", g_get_prgname(), uri, error->message);
         return EXIT_FAILURE;
     }
-    g_strfreev(s_options.arguments);
-    s_options.arguments = NULL;
+    g_clear_pointer(&s_options.arguments, g_strfreev);
 
     /*
      * Validate the supplied local URI handler specification and check
@@ -1293,8 +1310,7 @@ cog_launcher_handle_local_options(GApplication *application, GVariantDict *optio
         *colon = '\0'; /* NULL-terminate the URI scheme name. */
         g_hash_table_insert(handler_map, g_strdup(s_options.dir_handlers[i]), cog_directory_files_handler_new(file));
     }
-    if (s_options.dir_handlers)
-        g_strfreev(s_options.dir_handlers);
+    g_clear_pointer(&s_options.dir_handlers, g_strfreev);
     s_options.handler_map = g_hash_table_size(handler_map) ? g_steal_pointer(&handler_map) : NULL;
 
     s_options.home_uri = g_steal_pointer(&utf8_uri);
@@ -1316,7 +1332,7 @@ cog_launcher_handle_local_options(GApplication *application, GVariantDict *optio
             return EXIT_FAILURE;
         }
 
-        g_free(s_options.config_file);
+        g_clear_pointer(&s_options.config_file, g_free);
         s_options.key_file = g_steal_pointer(&key_file);
     }
 
@@ -1346,6 +1362,8 @@ cog_launcher_handle_local_options(GApplication *application, GVariantDict *optio
 
         g_autoptr(WebKitNetworkProxySettings) webkit_proxy_settings =
             webkit_network_proxy_settings_new(s_options.proxy, (const gchar *const *) s_options.ignore_hosts);
+        g_clear_pointer(&s_options.proxy, g_free);
+        g_clear_pointer(&s_options.ignore_hosts, g_strfreev);
 #    if COG_USE_WPE2
         webkit_network_session_set_proxy_settings(launcher->network_session,
                                                   WEBKIT_NETWORK_PROXY_MODE_CUSTOM,
