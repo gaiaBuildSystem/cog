@@ -1,4 +1,4 @@
-cog (0.18.0-2) UNRELEASED; urgency=medium
+cog (0.18.0-2) unstable; urgency=medium
 
   * debian/control:
     - Use libwpewebkit-1.1-dev again. We'll switch to 2.0 when all its
