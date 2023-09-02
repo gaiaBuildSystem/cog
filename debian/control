@@ -5,6 +5,7 @@ Maintainer: Alberto Garcia <berto@igalia.com>
 Build-Depends: debhelper-compat (= 13),
                libcairo-dev,
                libdrm-dev,
+               libepoxy-dev,
                libgbm-dev,
                libinput-dev,
                libmanette-0.2-dev [linux-any],
