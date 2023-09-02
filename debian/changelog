@@ -1,4 +1,4 @@
-cog (0.18.0-3) UNRELEASED; urgency=medium
+cog (0.18.0-3) unstable; urgency=medium
 
   * debian/control:
     - Add build dependency on libepoxy-dev (Closes: #1051107).
