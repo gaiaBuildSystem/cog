@@ -1,3 +1,9 @@
+cog (0.18.1-1) UNRELEASED; urgency=medium
+
+  * New upstream release.
+
+ -- Alberto Garcia <berto@igalia.com>  Wed, 15 Nov 2023 12:20:46 +0100
+
 cog (0.18.0-3) unstable; urgency=medium
 
   * debian/control:
