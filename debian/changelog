@@ -3,6 +3,8 @@ cog (0.18.3-1) UNRELEASED; urgency=medium
   * New upstream release.
   * debian/copyright:
     - Update copyright years.
+  * debian/control:
+    - Require dpkg-dev 1.22.5 and wpewebkit 2.42.5-1.1.
 
  -- Alberto Garcia <berto@igalia.com>  Sat, 16 Mar 2024 21:58:23 +0100
 

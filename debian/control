@@ -2,7 +2,7 @@ Source: cog
 Section: web
 Priority: optional
 Maintainer: Alberto Garcia <berto@igalia.com>
-Build-Depends: debhelper-compat (= 13),
+Build-Depends: dpkg-dev (>= 1.22.5), debhelper-compat (= 13),
                libcairo-dev,
                libdrm-dev,
                libepoxy-dev,
@@ -11,7 +11,7 @@ Build-Depends: debhelper-compat (= 13),
                libmanette-0.2-dev [linux-any],
                libwayland-dev,
                libwpebackend-fdo-1.0-dev (>= 1.10.0),
-               libwpewebkit-1.1-dev,
+               libwpewebkit-1.1-dev (>= 2.42.5-1.1),
                meson,
                wayland-protocols
 Standards-Version: 4.6.2
