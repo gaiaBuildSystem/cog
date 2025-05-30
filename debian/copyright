@@ -3,11 +3,11 @@ Upstream-Name: cog
 Source: https://wpewebkit.org/releases/
 
 Files: *
-Copyright: © 2017-2024 Igalia, S.L.
+Copyright: © 2017-2025 Igalia, S.L.
 License: Expat
 
 Files: debian/*
-Copyright: 2021-2024 Alberto Garcia <berto@igalia.com>
+Copyright: 2021-2025 Alberto Garcia <berto@igalia.com>
 License: Expat
 
 License: Expat
