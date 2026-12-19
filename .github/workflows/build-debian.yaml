@@ -20,7 +20,7 @@ jobs:
       fail-fast: false
 
     runs-on: ${{ matrix.runner }}
-    container: debian:bookworm
+    container: debian:forky
 
     steps:
       - name: Checkout
@@ -29,18 +29,8 @@ jobs:
       - name: Install build dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends \
-            build-essential debhelper-compat dpkg-dev \
-            libcairo-dev \
-            libdrm-dev \
-            libgbm-dev \
-            libinput-dev \
-            libmanette-0.2-dev \
-            libwayland-dev \
-            libwpebackend-fdo-1.0-dev \
-            libwpewebkit-1.1-dev \
-            meson \
-            wayland-protocols
+          apt-get install -y --no-install-recommends build-essential devscripts equivs
+          mk-build-deps --install --remove --tool "apt-get -y --no-install-recommends" debian/control
 
       - name: Build Debian package
         run: |
